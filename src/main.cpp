@@ -72,52 +72,48 @@ unsigned long lastCmdPoll = 0;
 const unsigned long CMD_POLL_INTERVAL = 2000;
 
 // ─── Firebase HTTP helpers ────────────────────────────────────────────────────
+WiFiClientSecure fbClient;
+HTTPClient fbHttp;
+
+void setupFirebaseHTTP() {
+  fbClient.setInsecure();
+  fbHttp.setReuse(true);
+}
+
 bool fbPUT(const String &path, const String &body) {
   if (WiFi.status() != WL_CONNECTED) return false;
-  WiFiClientSecure client;
-  client.setInsecure();
-  HTTPClient http;
-  http.begin(client, String(FB_HOST) + path + ".json");
-  http.addHeader("Content-Type", "application/json");
-  int code = http.PUT(body);
-  if (code != 200) Serial.printf("[FB PUT ERR] %d %s\n", code, http.getString().c_str());
-  http.end();
+  fbHttp.begin(fbClient, String(FB_HOST) + path + ".json");
+  fbHttp.addHeader("Content-Type", "application/json");
+  int code = fbHttp.PUT(body);
+  if (code != 200) Serial.printf("[FB PUT ERR] %d %s\n", code, fbHttp.getString().c_str());
+  fbHttp.end();
   return code == 200;
 }
 
 bool fbPOST(const String &path, const String &body) {
   if (WiFi.status() != WL_CONNECTED) return false;
-  WiFiClientSecure client;
-  client.setInsecure();
-  HTTPClient http;
-  http.begin(client, String(FB_HOST) + path + ".json");
-  http.addHeader("Content-Type", "application/json");
-  int code = http.POST(body);
+  fbHttp.begin(fbClient, String(FB_HOST) + path + ".json");
+  fbHttp.addHeader("Content-Type", "application/json");
+  int code = fbHttp.POST(body);
   if (code != 200) Serial.printf("[FB POST ERR] %d\n", code);
-  http.end();
+  fbHttp.end();
   return code == 200;
 }
 
 String fbGET(const String &path) {
   if (WiFi.status() != WL_CONNECTED) return "";
-  WiFiClientSecure client;
-  client.setInsecure();
-  HTTPClient http;
-  http.begin(client, String(FB_HOST) + path + ".json");
-  int code = http.GET();
-  String resp = (code == 200) ? http.getString() : "";
-  http.end();
+  fbHttp.begin(fbClient, String(FB_HOST) + path + ".json");
+  int code = fbHttp.GET();
+  String resp = (code == 200) ? fbHttp.getString() : "";
+  fbHttp.end();
   return resp;
 }
 
 bool fbDELETE(const String &path) {
   if (WiFi.status() != WL_CONNECTED) return false;
-  WiFiClientSecure client;
-  client.setInsecure();
-  HTTPClient http;
-  http.begin(client, String(FB_HOST) + path + ".json");
-  int code = http.sendRequest("DELETE");
-  http.end();
+  fbHttp.begin(fbClient, String(FB_HOST) + path + ".json");
+  int code = fbHttp.sendRequest("DELETE");
+  fbHttp.end();
   return code == 200;
 }
 
@@ -327,6 +323,8 @@ void setup() {
       ti.tm_year+1900, ti.tm_mon+1, ti.tm_mday, ti.tm_hour, ti.tm_min, ti.tm_sec);
   else
     Serial.println("\nGAGAL sinkron NTP.");
+
+  setupFirebaseHTTP(); // Initialize HTTP persistent connection
 
   server.serveStatic("/", LittleFS, "/").setDefaultFile("index.html");
   ElegantOTA.begin(&server);
